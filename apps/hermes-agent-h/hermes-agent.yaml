@@ -143,6 +143,8 @@ spec:
         value: "1"
       - name: LANGFUSE_TRACING_ENABLED
         value: "false"
+      - name: MATRIX_E2EE_MODE
+        value: required
 
     secrets:
       existingSecret: hermes-h-secrets

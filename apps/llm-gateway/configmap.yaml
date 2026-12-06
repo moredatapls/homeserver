@@ -7,11 +7,21 @@ data:
   config.yaml: |
     # Logical model groups exposed to consuming apps (paperless-ngx, hermes-agent).
     # A group can back multiple deployments; the router fails over from a failing
-    # deployment to the next healthy one in the same group. Add local LM Studio
-    # deployments by giving a group a second entry with api_base pointing at the
-    # Mac (e.g. http://192.168.178.93:1234/v1).
+    # deployment to the next healthy one in the same group. Local-first: list the
+    # Mac's LM Studio deployment before the cloud one so traffic prefers local and
+    # falls back to Scaleway when the Mac is down or slow.
     model_list:
-      # --- Cloud: Scaleway Generative APIs ---
+      # --- Local MacBook (preferred) ---
+      - model_name: coding
+        litellm_params:
+          model: qwen4-35b-a3b-uncensored
+          api_base: http://192.168.178.93:1234/v1
+          api_key: ""
+          timeout: 120
+          stream_timeout: 300
+        model_info:
+          mode: chat
+      # --- Cloud: Scaleway Generative APIs (fallback) ---
       - model_name: coding
         litellm_params:
           model: openai/deepseek-v4-flash-0731
@@ -23,7 +33,8 @@ data:
           mode: chat
 
     router_settings:
-      routing_strategy: simple-shuffle   # round-robin within the group
+      # local-first failover: try the Mac first, fall back to Scaleway on failure
+      routing_strategy: usage-based-routing
       num_retries: 2                     # retry a deployment before failing over
       request_timeout: 60                # hung local => TimeoutError => cloud fallback
       cooldown_time: 60                  # seconds a failing deployment is benched

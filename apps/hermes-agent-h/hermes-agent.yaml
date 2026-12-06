@@ -57,15 +57,15 @@ spec:
             enabled: false
             send: false
         providers:
-          scaleway:
+          gateway:
             # resolved by Hermes from the env, keeps the URL in hermes-h-secrets
             api: ${OPENAI_BASE_URL}
             key_env: OPENAI_API_KEY
             # Scaleway only serves /v1/chat/completions, not the Responses API
             transport: chat_completions
         model:
-          default: deepseek-v4-flash-0731
-          provider: custom:scaleway
+          default: coding
+          provider: custom:gateway
           # drop the chart's OpenRouter default
           base_url: null
         dashboard:
@@ -176,6 +176,14 @@ spec:
             - namespaceSelector:
                 matchLabels:
                   kubernetes.io/metadata.name: hermes-agent-h-workspace
+        # llm-gateway: the OpenAI-compatible model gateway in the llm-gateway namespace
+        - to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: llm-gateway
+          ports:
+            - protocol: TCP
+              port: 4000
         # kube-apiserver: service VIP and actual endpoint (policies apply post-DNAT)
         - to:
             - ipBlock:

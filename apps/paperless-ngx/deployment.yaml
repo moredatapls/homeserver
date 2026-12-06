@@ -47,21 +47,13 @@ spec:
             - name: PAPERLESS_AI_LLM_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: ai-credentials-mac-apfel
+                  name: ai-credentials-gateway
                   key: api-key
                   optional: true
             - name: PAPERLESS_AI_LLM_ENDPOINT
-              valueFrom:
-                secretKeyRef:
-                  name: ai-credentials-mac-apfel
-                  key: endpoint
-                  optional: true
+              value: "http://gateway.llm-gateway.svc.cluster.local:4000/v1"
             - name: PAPERLESS_AI_LLM_MODEL
-              valueFrom:
-                secretKeyRef:
-                  name: ai-credentials-mac-apfel
-                  key: model
-                  optional: true
+              value: "coding"
             - name: PAPERLESS_SECRET_KEY
               valueFrom:
                 secretKeyRef:

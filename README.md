@@ -28,7 +28,9 @@ The repo contains the following directories:
 
 - `apps/`: contains all the user-facing apps that get deployed inside the cluster
 - `clusters/berlin/`: contains the core Flux setup of my server at home
-- `controllers/`: contains core system components, like the ingress, DNS management, and storage classes
+- `infrastructure/`: contains the backing services like ingress, DNS management, and monitoring
+- `docs/`: detailed documentation for the services above
+- `.github/skills/`: agent skills that encode the conventions of this repo
 
 ## Bootstrapping
 
@@ -96,22 +98,7 @@ spec:
 
 I am running Ingress-NGINX in NodePort mode because I don't want to manage a load balancer - at least for now. This is sufficient for now as I am running a single-node cluster.
 
-I had to configure a few things in the ingress values to get this to work:
-
-```yaml
-controller:
-  # we want to use the host network for our ingresses
-  hostNetwork: true
-  # run a single controller pod per node, NodePort services won't work otherwise
-  kind: DaemonSet
-  service:
-    # bind ports on the node (allows us to use ports 80, 443 etc.) and we don't need to run a load balancer
-    type: "NodePort"
-    # register external IPs of the host network, this is required for external-dns to create correct DNS records
-    externalIPs:
-      # IP of the node where Kubernetes is running, this needs to be a static IP
-      - "192.168.178.104"
-```
+The ingress controller runs with host networking in a DaemonSet, binding ports 80 and 443 directly on the node's static IP, so no load balancer is needed.
 
 Furthermore, to get DNS to work, I have to add the hostnames of all ingresses to the DNS rebind protection exclusion list in my FritzBox. By default, FritzBoxes block DNS requests that point to its own network.
 
@@ -126,52 +113,7 @@ The Pi-Hole setup is mostly based on the [Pi-Hole auf Kubernetes](https://www.tr
 
 To bind the port 53 on my Ubuntu server, I had to disable `systemd-resolved`. I followed [this guide](https://mattei.io/network/ubuntu/ipv6/2024/05/19/ubuntu-24-04-disable-systemd-resolved-stub-listener.html) to disable the service.
 
-Initially, I ran pi-hole with TCP and UDP ports exposed by ingress-nginx, but I switched to pi-hole pod in host network mode with host ports. This was necessary for two reasons:
-
-- DNS expects the port 53, so they need to be available at the host IP
-- Host ports with host networking preserves the source IPs of the devices in my network that send DNS requests
-
-Thus, the current configuration looks something like this:
-
-```yaml
-apiVersion: apps/v1
-kind: StatefulSet
-metadata:
-  name: server
-  namespace: pi-hole
-spec:
-  # ...
-  template:
-    # ...
-    spec:
-      hostNetwork: true
-      containers:
-        - name: server
-          image: pihole/pihole:latest
-          env:
-            # ...
-            # use a custom port for the webserver
-            - name: FTLCONF_webserver_port
-              value: "10080"
-          ports:
-            - name: dns-tcp
-              containerPort: 53
-              # ensure that port 53 is available, see above
-              hostPort: 53
-              protocol: TCP
-            - name: dns-udp
-              containerPort: 53
-              # ensure that port 53 is available, see above
-              hostPort: 53
-              protocol: UDP
-            - name: http
-              # this port gets routed via NGINX
-              containerPort: 10080
-              # pick a port that is not exposed on the host!
-              hostPort: 10080
-              protocol: TCP
-# ...
-```
+Initially, I ran pi-hole with TCP and UDP ports exposed by ingress-nginx, but I switched to the pi-hole pod in host network mode with host ports. This was necessary because DNS expects port 53 to be available at the host IP, and host networking preserves the source IPs of the devices that send DNS requests.
 
 ## Home Assistant
 
@@ -185,28 +127,34 @@ I integrated Thread using an external border router. I am using a [Tado Bridge X
 
 The Paperless-ngx setup is mostly based on the [Docker Compose](https://github.com/paperless-ngx/paperless-ngx/blob/dev/docker/compose/docker-compose.sqlite.yml) file and the [official Docker Compose setup guide](https://docs.paperless-ngx.com/setup/#docker) of the project.
 
-### Backups and restore
+## LLM Gateway
 
-- **Backups:** Full [document-exporter](https://docs.paperless-ngx.com/administration/#backup) ZIPs at 01:00 Europe/Berlin, including documents, thumbnails, settings, and database contents. Completed archives are kept for 14 days; cleanup runs only after a successful export.
-- **Browsable export:** A separate CronJob refreshes it at 02:00 Europe/Berlin using the configured filenames. Treat it as read-only; document changes and deletions propagate.
-- **Nextcloud:** `paperless-ngx-sync` is synced every five minutes to `/paperless`, with ZIPs in `backups/` and browsable files in `export/`. Incomplete backup staging is excluded.
+`apps/llm-gateway/` runs a [LiteLLM](https://docs.litellm.ai/) proxy as the abstraction layer between the models and the consuming tools (paperless-ngx, hermes-agent). Apps point at one OpenAI-compatible endpoint and request a logical model group instead of a concrete provider model.
 
-Allow space for 14 full backups plus temporary export files. Exports may contain plaintext mail credentials; restrict access and periodically test recovery.
+The gateway config defines the groups. A group can back multiple deployments; the router fails over from a failing deployment to the next healthy one in the same group. The `coding` group is backed by two deployments: a Mac-hosted model via LM Studio, preferred while it is healthy, and Scaleway Generative APIs as the cloud fallback. Switching between providers is then a config change, not a consumer change.
 
-To restore, download a ZIP and use the exact Paperless version from its `metadata.json`. Prepare an isolated instance with empty database and media, ingestion and sync disabled, then run:
+The deployment is stateless (no database); credentials live in SOPS-encrypted secrets. See [docs/llm-gateway.md](docs/llm-gateway.md) for the full configuration and consumer details.
 
-```sh
-kubectl -n paperless-ngx cp ./paperless-backup.zip <restore-pod>:/tmp/paperless-backup.zip -c paperless-ngx
-kubectl -n paperless-ngx exec <restore-pod> -c paperless-ngx -- document_importer /tmp/paperless-backup.zip
-```
+## Monitoring
 
-Verify the restore before switching over. Regenerate API tokens; they are not exported. Recover Kubernetes manifests and secrets separately from Git and the password safe.
+Flux deploys monitoring from [infrastructure/monitoring](infrastructure/monitoring/kustomization.yaml):
+
+- **Prometheus and Grafana:** kube-prometheus-stack includes dashboards for Kubernetes workloads, kubelet/cAdvisor container usage, node CPU, memory, filesystems, disk I/O, and networking. Grafana's database is persistent, so dashboards created in the UI survive restarts.
+- **Node exporter:** includes the mdadm collector reading `/proc/mdstat`. The **Berlin / RAID and Kubernetes Events** dashboard shows active/required disks and failures. SMART health and hardware RAID controllers are not covered.
+- **Alloy:** a single collector accepts application OTLP metrics and watches Kubernetes events across all namespaces. Events are stored as JSON logs in Loki, not reduced to metric counts. Pod stdout logs and application traces are not collected.
+- **Loki:** a single process with filesystem storage, without extra cache or gateway services. Prometheus and Loki retain seven days. Event collection starts when Alloy runs; this is not a Kubernetes audit log, and restarts may replay recent events.
+
+See [docs/monitoring.md](docs/monitoring.md) for the first-deployment steps, volume permission handling, application metrics setup, and verification.
+
+## Tailscale
+
+The Tailscale operator runs in the cluster and manages a `Connector` that advertises the home network and the default routes into the tailnet, so devices on the LAN and the cluster are reachable from anywhere in the tailnet. The operator's OAuth client credentials live in a SOPS-encrypted secret.
+
+## Hermes Agent
+
+`apps/hermes-agent-h/` deploys [Hermes](https://github.com/moredatapls/hermes-agent), a personal AI agent, in tenant isolation mode. Its dashboard is served over a dedicated hostname behind ingress-nginx with cert-manager TLS. Hermes talks to the LLM gateway (the `coding` model group) using credentials from a SOPS-encrypted secret, and agent-created pods run in a separate workspace namespace with baseline Pod Security Admission.
 
 ## Backups
 
-Nextcloud is the off-node copy for the configured application backups:
+Pi-hole, Home Assistant, and Paperless-ngx back up to Nextcloud, which serves as the off-node copy: nightly Pi-hole Teleporter archives, Home Assistant native backups plus daily Matter.js volume archives, and Paperless-ngx document exports. Archives are retained for 14 days. See [docs/backups.md](docs/backups.md) for the full backup and restore procedures.
 
-- Home Assistant's native backups and daily Matter.js volume archives are stored on `home-assistant-backups` and synced daily to `/home-assistant/backups`. Matter archives are retained locally for 14 days and are file-level copies of the live Matter.js volume.
-- Paperless-ngx: see [backups and restore](#backups-and-restore) above.
-
-Sync propagates deletions; Nextcloud versioning and trash retention are managed separately. Rebuild the cluster from Git and Flux, then restore application data. Restore Matter archives to the matching server volume and format. No etcd, full-cluster, or other PVC backups are configured.

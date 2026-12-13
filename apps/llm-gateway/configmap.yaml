@@ -1,0 +1,44 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-config
+  namespace: llm-gateway
+data:
+  config.yaml: |
+    # Logical model groups exposed to consuming apps (paperless-ngx, hermes-agent).
+    # A group can back multiple deployments; the router fails over from a failing
+    # deployment to the next healthy one in the same group. Local-first: list the
+    # Mac's LM Studio deployment before the cloud one so traffic prefers local and
+    # falls back to Scaleway when the Mac is down or slow.
+    model_list:
+      # --- Local MacBook (preferred) ---
+      - model_name: coding
+        litellm_params:
+          model: qwen4-35b-a3b-uncensored
+          api_base: http://192.168.178.93:1234/v1
+          api_key: ""
+          timeout: 120
+          stream_timeout: 300
+        model_info:
+          mode: chat
+      # --- Cloud: Scaleway Generative APIs (fallback) ---
+      - model_name: coding
+        litellm_params:
+          model: openai/deepseek-v4-flash-0731
+          api_base: os.environ["SCALEWAY_BASE_URL"]
+          api_key: os.environ["SCALEWAY_API_KEY"]
+          timeout: 120
+          stream_timeout: 300
+        model_info:
+          mode: chat
+
+    router_settings:
+      # local-first failover: try the Mac first, fall back to Scaleway on failure
+      routing_strategy: usage-based-routing
+      num_retries: 2                     # retry a deployment before failing over
+      request_timeout: 60                # hung local => TimeoutError => cloud fallback
+      cooldown_time: 60                  # seconds a failing deployment is benched
+      allowed_fails: 3                   # fails before cooldown kicks in
+
+    general_settings:
+      master_key: os.environ["LITELLM_MASTER_KEY"]

@@ -40,6 +40,14 @@ spec:
           port: 53
     - to:
         - podSelector: {}
+    # llm-gateway: the OpenAI-compatible model gateway in the llm-gateway namespace
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: llm-gateway
+      ports:
+        - protocol: TCP
+          port: 4000
     # public internet only, http(s)
     - to:
         - ipBlock:

@@ -1,0 +1,12 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Validate Pi-hole backups",
+			"type": "shell",
+			"command": "command -v ruby sops kubectl yq; git status --short",
+			"isBackground": false,
+			"problemMatcher": []
+		}
+	]
+}

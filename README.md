@@ -193,7 +193,7 @@ The gateway config (`litellm-config` ConfigMap) defines the groups. A group can 
 
 The deployment is stateless (no database); credentials live in the `credentials` secret (SOPS-encrypted: the Scaleway base URL, the Scaleway API key, and the gateway master key). The NetworkPolicy allows egress to kube-dns, the Mac's LM Studio port on the LAN, and HTTPS to the public internet.
 
-Consumers: paperless-ngx reads its endpoint and model from plain env values in the deployment (the `ai-credentials-gateway` secret only carries the API key); hermes-agent uses the `custom:gateway` provider with `OPENAI_BASE_URL`/`OPENAI_API_KEY` from `hermes-h-secrets`.
+Consumers: paperless-ngx reads its endpoint and model from plain env values in the deployment (the `ai-credentials-gateway` secret only carries the API key); hermes-agent uses the `custom:gateway` provider with `OPENAI_BASE_URL`/`OPENAI_API_KEY` from `hermes-h-secrets`. See [docs/llm-gateway.md](docs/llm-gateway.md) for the full configuration and consumer details.
 
 ## Monitoring
 
@@ -203,6 +203,8 @@ Flux deploys monitoring from [infrastructure/monitoring](infrastructure/monitori
 - **Node exporter:** includes the mdadm collector reading `/proc/mdstat`. The **Berlin / RAID and Kubernetes Events** dashboard shows active/required disks and failures. SMART health and hardware RAID controllers are not covered.
 - **Alloy:** a single collector accepts application OTLP metrics and watches Kubernetes events across all namespaces. Events are stored as JSON logs in Loki, not reduced to metric counts. Pod stdout logs and application traces are not collected.
 - **Loki:** a single process with filesystem storage, without extra cache or gateway services. Prometheus and Loki retain seven days. Event collection starts when Alloy runs; this is not a Kubernetes audit log, and restarts may replay recent events.
+
+See [docs/monitoring.md](docs/monitoring.md) for the first-deployment steps, volume permission handling, application metrics setup, and verification.
 
 ## Backups
 

@@ -1,0 +1,107 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["kubernetes", "custom.regex"],
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/^apps\\/.*\\.yaml$/",
+      "/^infrastructure\\/.*\\.yaml$/"
+    ]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "HelmRelease image tags (image: + tag: keys in values)",
+      "managerFilePatterns": [
+        "/^infrastructure\\/controllers\\/.*\\.yaml$/"
+      ],
+      "matchStrings": [
+        "image:\\s*\\n\\s*tag:\\s*(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "external-dns",
+      "versioningTemplate": "loose"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Pi-hole uses CalVer tags (e.g. 2026.07.2)",
+      "matchPackageNames": ["pihole/pihole"],
+      "versioning": "loose"
+    },
+    {
+      "description": "LiteLLM uses -lts suffix (e.g. v1.108.26-lts)",
+      "matchPackageNames": ["litellm/litellm"],
+      "versioning": "loose"
+    },
+    {
+      "description": "Redis uses major-only tags (e.g. 8)",
+      "matchPackageNames": ["redis"],
+      "versioning": "loose"
+    },
+    {
+      "description": "Group all minor/patch updates into one PR per week",
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "minor and patch updates",
+      "schedule": ["after 9pm on sunday"],
+      "commitMessagePrefix": "chore(deps):"
+    },
+    {
+      "description": "Separate major updates into individual PRs",
+      "matchUpdateTypes": ["major"],
+      "commitMessagePrefix": "chore(deps):"
+    }
+  ],
+  "schedule": ["before 6am on monday"],
+  "timezone": "Europe/Berlin",
+  "labels": ["dependencies", "renovate"],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "rangeStrategy": "replace",
+  "separateMajorMinor": true,
+  "separateMinorPatch": false,
+  "ignoreUnstable": true,
+  "respectLatest": true,
+  "rebaseWhen": "conflicted",
+  "commitMessageTopic": "{{depName}}",
+  "commitMessageExtra": "to {{newVersion}}",
+  "commitMessageAction": "bump",
+  "commitMessagePrefix": "chore(deps):",
+  "commitMessageSuffix": "",
+  "assignees": ["moredatapls"],
+  "reviewers": ["moredatapls"],
+  "branchPrefix": "renovate/",
+  "branchTopic": "{{depName}}-{{newVersion}}",
+  "commitBody": "Signed-off-by: Renovate Bot <bot@renovateapp.com>",
+  "configWarningReuseIssue": false,
+  "dependencyDashboard": true,
+  "enabled": true,
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/tmp/**",
+    ".tmp-research/**"
+  ],
+  "includePaths": [
+    "apps/**/*.yaml",
+    "infrastructure/**/*.yaml"
+  ],
+  "prCreation": "immediate",
+  "prBodyColumns": [
+    "Package",
+    "Type",
+    "Update",
+    "Change"
+  ],
+  "prBodyDefinitions": {
+    "Package": "{{{depName}}}",
+    "Type": "{{{updateType}}}",
+    "Update": "{{{newVersion}}}",
+    "Change": "[![Packaging status](https://img.shields.io/badge/packaging-status-blue)]({{{packagingUrl}}})"
+  },
+  "updateNotScheduled": true,
+  "updateInternalDeps": true,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"]
+  }
+}

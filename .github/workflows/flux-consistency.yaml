@@ -1,0 +1,45 @@
+name: Flux Consistency
+
+# Verifies that the Flux GitOps project renders consistently, without
+# touching the live cluster. Runs on every pull request targeting main.
+#
+# The check builds the whole cluster overlay offline with `flux build
+# kustomization --dry-run --recursive`, which:
+#   - parses every YAML manifest in the repo,
+#   - runs kustomize over each Flux Kustomization (apps/, infrastructure/),
+#   - resolves the Kustomization dependency graph,
+#   - fails on malformed YAML, invalid kustomize overlays, or missing paths.
+#
+# SOPS-encrypted secrets are validated structurally only (opaque ENC[...]
+# values); decryption happens in-cluster and is not part of this check.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consistency:
+    name: Render and validate Flux project
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flux CLI
+        uses: fluxcd/flux2/action@v2.10.2
+        with:
+          version: v2.10.2
+
+      - name: Build cluster overlay (offline)
+        run: |
+          flux build kustomization flux-system \
+            --kustomization-file ./clusters/berlin/flux-system/gotk-sync.yaml \
+            --path ./clusters/berlin \
+            --dry-run \
+            --recursive \
+            --local-sources GitRepository/flux-system/flux-system=./ \
+            > /dev/null

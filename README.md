@@ -98,22 +98,7 @@ spec:
 
 I am running Ingress-NGINX in NodePort mode because I don't want to manage a load balancer - at least for now. This is sufficient for now as I am running a single-node cluster.
 
-I had to configure a few things in the ingress values to get this to work:
-
-```yaml
-controller:
-  # we want to use the host network for our ingresses
-  hostNetwork: true
-  # run a single controller pod per node, NodePort services won't work otherwise
-  kind: DaemonSet
-  service:
-    # bind ports on the node (allows us to use ports 80, 443 etc.) and we don't need to run a load balancer
-    type: "NodePort"
-    # register external IPs of the host network, this is required for external-dns to create correct DNS records
-    externalIPs:
-      # IP of the node where Kubernetes is running, this needs to be a static IP
-      - "192.168.178.104"
-```
+The ingress controller runs with host networking in a DaemonSet, binding ports 80 and 443 directly on the node's static IP, so no load balancer is needed.
 
 Furthermore, to get DNS to work, I have to add the hostnames of all ingresses to the DNS rebind protection exclusion list in my FritzBox. By default, FritzBoxes block DNS requests that point to its own network.
 
@@ -144,13 +129,11 @@ The Paperless-ngx setup is mostly based on the [Docker Compose](https://github.c
 
 ## LLM Gateway
 
-`apps/llm-gateway/` runs a [LiteLLM](https://docs.litellm.ai/) proxy as the abstraction layer between the models and the consuming tools (paperless-ngx, hermes-agent). Apps point at one OpenAI-compatible endpoint — `http://gateway.llm-gateway.svc.cluster.local:4000/v1` in-cluster, or `https://llm.berlin.bruegner.com` through the ingress — and request a logical model group instead of a concrete provider model.
+`apps/llm-gateway/` runs a [LiteLLM](https://docs.litellm.ai/) proxy as the abstraction layer between the models and the consuming tools (paperless-ngx, hermes-agent). Apps point at one OpenAI-compatible endpoint and request a logical model group instead of a concrete provider model.
 
-The gateway config (`litellm-config` ConfigMap) defines the groups. A group can back multiple deployments; the router fails over from a failing deployment to the next healthy one in the same group, with cooldowns benching a broken backend. The `coding` group is backed by two deployments: the Mac-hosted model (LM Studio at `http://192.168.178.93:1234/v1`, listed first) and Scaleway Generative APIs (`deepseek-v4-flash-0731`) as the cloud fallback. Local-first ordering makes the gateway prefer the Mac while it is healthy and fall back to Scaleway when it is down or slow. Switching between providers is then a config change, not a consumer change.
+The gateway config defines the groups. A group can back multiple deployments; the router fails over from a failing deployment to the next healthy one in the same group. The `coding` group is backed by two deployments: a Mac-hosted model via LM Studio, preferred while it is healthy, and Scaleway Generative APIs as the cloud fallback. Switching between providers is then a config change, not a consumer change.
 
-The deployment is stateless (no database); credentials live in the `credentials` secret (SOPS-encrypted: the Scaleway base URL, the Scaleway API key, and the gateway master key). The NetworkPolicy allows egress to kube-dns, the Mac's LM Studio port on the LAN, and HTTPS to the public internet.
-
-Consumers: paperless-ngx reads its endpoint and model from plain env values in the deployment (the `ai-credentials-gateway` secret only carries the API key); hermes-agent uses the `custom:gateway` provider with `OPENAI_BASE_URL`/`OPENAI_API_KEY` from `hermes-h-secrets`. See [docs/llm-gateway.md](docs/llm-gateway.md) for the full configuration and consumer details.
+The deployment is stateless (no database); credentials live in SOPS-encrypted secrets. See [docs/llm-gateway.md](docs/llm-gateway.md) for the full configuration and consumer details.
 
 ## Monitoring
 
@@ -165,11 +148,11 @@ See [docs/monitoring.md](docs/monitoring.md) for the first-deployment steps, vol
 
 ## Tailscale
 
-The Tailscale operator runs in the cluster and manages a `Connector` named `berlin`, which advertises the home network (`192.168.178.0/24`) and the default routes into the tailnet. The operator's API server proxy runs in `noauth` mode; the OAuth client credentials live in the SOPS-encrypted `operator-oauth` secret.
+The Tailscale operator runs in the cluster and manages a `Connector` that advertises the home network and the default routes into the tailnet, so devices on the LAN and the cluster are reachable from anywhere in the tailnet. The operator's OAuth client credentials live in a SOPS-encrypted secret.
 
 ## Hermes Agent
 
-`apps/hermes-agent-h/` deploys [Hermes](https://github.com/moredatapls/hermes-agent), a personal AI agent, in tenant isolation mode (`hermes-h`). Its dashboard is served at `https://h.hermes.berlin.bruegner.com` behind ingress-nginx with cert-manager TLS. Hermes talks to the LLM gateway (the `coding` model group) via `OPENAI_BASE_URL`/`OPENAI_API_KEY` from the `hermes-h-secrets` secret, and agent-created pods run in a separate workspace namespace with baseline Pod Security Admission.
+`apps/hermes-agent-h/` deploys [Hermes](https://github.com/moredatapls/hermes-agent), a personal AI agent, in tenant isolation mode. Its dashboard is served over a dedicated hostname behind ingress-nginx with cert-manager TLS. Hermes talks to the LLM gateway (the `coding` model group) using credentials from a SOPS-encrypted secret, and agent-created pods run in a separate workspace namespace with baseline Pod Security Admission.
 
 ## Backups
 

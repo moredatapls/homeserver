@@ -29,6 +29,8 @@ The repo contains the following directories:
 - `apps/`: contains all the user-facing apps that get deployed inside the cluster
 - `clusters/berlin/`: contains the core Flux setup of my server at home
 - `infrastructure/`: contains the backing services like ingress, DNS management, and monitoring
+- `docs/`: detailed documentation for the services above
+- `.github/skills/`: agent skills that encode the conventions of this repo
 
 ## Bootstrapping
 
@@ -126,52 +128,7 @@ The Pi-Hole setup is mostly based on the [Pi-Hole auf Kubernetes](https://www.tr
 
 To bind the port 53 on my Ubuntu server, I had to disable `systemd-resolved`. I followed [this guide](https://mattei.io/network/ubuntu/ipv6/2024/05/19/ubuntu-24-04-disable-systemd-resolved-stub-listener.html) to disable the service.
 
-Initially, I ran pi-hole with TCP and UDP ports exposed by ingress-nginx, but I switched to pi-hole pod in host network mode with host ports. This was necessary for two reasons:
-
-- DNS expects the port 53, so they need to be available at the host IP
-- Host ports with host networking preserves the source IPs of the devices in my network that send DNS requests
-
-Thus, the current configuration looks something like this:
-
-```yaml
-apiVersion: apps/v1
-kind: StatefulSet
-metadata:
-  name: server
-  namespace: pi-hole
-spec:
-  # ...
-  template:
-    # ...
-    spec:
-      hostNetwork: true
-      containers:
-        - name: server
-          image: pihole/pihole:latest
-          env:
-            # ...
-            # use a custom port for the webserver
-            - name: FTLCONF_webserver_port
-              value: "10080"
-          ports:
-            - name: dns-tcp
-              containerPort: 53
-              # ensure that port 53 is available, see above
-              hostPort: 53
-              protocol: TCP
-            - name: dns-udp
-              containerPort: 53
-              # ensure that port 53 is available, see above
-              hostPort: 53
-              protocol: UDP
-            - name: http
-              # this port gets routed via NGINX
-              containerPort: 10080
-              # pick a port that is not exposed on the host!
-              hostPort: 10080
-              protocol: TCP
-# ...
-```
+Initially, I ran pi-hole with TCP and UDP ports exposed by ingress-nginx, but I switched to the pi-hole pod in host network mode with host ports. This was necessary because DNS expects port 53 to be available at the host IP, and host networking preserves the source IPs of the devices that send DNS requests.
 
 ## Home Assistant
 
@@ -206,13 +163,15 @@ Flux deploys monitoring from [infrastructure/monitoring](infrastructure/monitori
 
 See [docs/monitoring.md](docs/monitoring.md) for the first-deployment steps, volume permission handling, application metrics setup, and verification.
 
+## Tailscale
+
+The Tailscale operator runs in the cluster and manages a `Connector` named `berlin`, which advertises the home network (`192.168.178.0/24`) and the default routes into the tailnet. The operator's API server proxy runs in `noauth` mode; the OAuth client credentials live in the SOPS-encrypted `operator-oauth` secret.
+
+## Hermes Agent
+
+`apps/hermes-agent-h/` deploys [Hermes](https://github.com/moredatapls/hermes-agent), a personal AI agent, in tenant isolation mode (`hermes-h`). Its dashboard is served at `https://h.hermes.berlin.bruegner.com` behind ingress-nginx with cert-manager TLS. Hermes talks to the LLM gateway (the `coding` model group) via `OPENAI_BASE_URL`/`OPENAI_API_KEY` from the `hermes-h-secrets` secret, and agent-created pods run in a separate workspace namespace with baseline Pod Security Admission.
+
 ## Backups
 
-Nextcloud is the off-node copy for the configured application backups:
-
-- Pi-hole: Teleporter archives are created nightly at 03:00 Europe/Berlin on `pi-hole-backups` and retained for 14 days. After a successful backup, the same job syncs to `/pi-hole/backups`, excluding incomplete staging directories. It requires `nextcloud-credentials` in the `pi-hole` namespace with `url`, `username`, and `password` keys. Restore an archive with `pihole-FTL --teleporter <archive>` inside the Pi-hole container.
-- Home Assistant's native backups and daily Matter.js volume archives are stored on `home-assistant-backups` and synced daily to `/home-assistant/backups`. Matter archives are retained locally for 14 days and are file-level copies of the live Matter.js volume.
-- Paperless-ngx: see [docs/backups.md](docs/backups.md) for the backup and restore procedure.
-
-Sync propagates deletions; Nextcloud versioning and trash retention are managed separately. Rebuild the cluster from Git and Flux, then restore application data. Restore Matter archives to the matching server volume and format. No etcd, full-cluster, or other PVC backups are configured.
+Pi-hole, Home Assistant, and Paperless-ngx back up to Nextcloud, which serves as the off-node copy: nightly Pi-hole Teleporter archives, Home Assistant native backups plus daily Matter.js volume archives, and Paperless-ngx document exports. Archives are retained for 14 days. See [docs/backups.md](docs/backups.md) for the full backup and restore procedures.
 

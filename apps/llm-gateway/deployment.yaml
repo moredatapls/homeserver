@@ -21,17 +21,21 @@ spec:
             - containerPort: 4000
               name: http
           env:
+            - name: SCALEWAY_BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: credentials
+                  key: scaleway-base-url
             - name: SCALEWAY_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: scaleway-credentials
-                  key: api-key
+                  name: credentials
+                  key: scaleway-api-key
             - name: LITELLM_MASTER_KEY
               valueFrom:
                 secretKeyRef:
-                  name: scaleway-credentials
+                  name: credentials
                   key: master-key
-                  optional: true
           resources:
             requests:
               cpu: 100m

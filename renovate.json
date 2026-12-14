@@ -74,7 +74,9 @@
   "branchTopic": "{{depName}}-{{newVersion}}",
   "commitBody": "Signed-off-by: Renovate Bot <bot@renovateapp.com>",
   "configWarningReuseIssue": false,
-  "dependencyDashboard": true,
+  "dependencyDashboard": {
+    "enabled": true
+  },
   "enabled": true,
   "ignorePaths": [
     "**/node_modules/**",

@@ -1,0 +1,36 @@
+name: Renovate Config
+
+# Validates the Renovate configuration offline, without touching the live
+# repo or opening any PRs.
+#
+# The check runs Renovate's own self-hosted config validator
+# (`renovate-config-validator`) over renovate.json, which:
+#   - parses the config and fails on malformed JSON,
+#   - resolves the schema and rejects unknown or mis-typed options,
+#   - checks preset references (extends) resolve correctly.
+#
+# Separate stage so config errors surface early.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths:
+      - "renovate.json"
+      - ".github/workflows/renovate-config.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate renovate.json
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate config
+        run: npx --yes --package renovate renovate-config-validator renovate.json

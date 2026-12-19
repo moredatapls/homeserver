@@ -12,7 +12,7 @@ spec:
         spec:
           containers:
             - name: matter-volume-backup
-              image: busybox:1.38
+              image: busybox:1.37
               command:
                 - sh
                 - -c

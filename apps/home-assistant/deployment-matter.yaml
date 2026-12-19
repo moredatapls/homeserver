@@ -18,7 +18,7 @@ spec:
       hostNetwork: true
       containers:
         - name: matter-server
-          image: ghcr.io/matter-js/matterjs-server:1.6.1
+          image: ghcr.io/matter-js/matterjs-server:1.4.0
           securityContext:
             runAsNonRoot: true
             runAsUser: 1000

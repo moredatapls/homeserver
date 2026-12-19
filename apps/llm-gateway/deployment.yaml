@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: litellm
-          image: litellm/litellm:v1.108.26-lts
+          image: litellm/litellm:v1.115.0-dev.2
           args: ["--config", "/app/config.yaml"]
           ports:
             - containerPort: 4000

@@ -4,7 +4,7 @@ metadata:
   name: gateway
   namespace: llm-gateway
 spec:
-  replicas: 1
+  replicas: 0 # not working yet
   selector:
     matchLabels:
       app: llm-gateway

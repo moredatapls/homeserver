@@ -82,7 +82,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: volume-permissions
-          image: busybox:1.37
+          image: busybox:1.38
           command:
             - sh
             - -ec
@@ -111,7 +111,7 @@ spec:
               mountPath: /var/lib/loki
       containers:
         - name: loki
-          image: grafana/loki:3.6.14
+          image: grafana/loki:3.7.11
           args:
             - -config.file=/etc/loki/config.yaml
           env:

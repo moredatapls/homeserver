@@ -4,7 +4,7 @@ metadata:
   name: redis
   namespace: paperless-ngx
 spec:
-  replicas: 1
+  replicas: 0 # temporarily scaled down during berlin outage recovery
   selector:
     matchLabels:
       app: paperless-ngx-redis

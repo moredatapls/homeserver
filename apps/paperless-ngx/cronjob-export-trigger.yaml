@@ -9,6 +9,7 @@ metadata:
 spec:
   # trigger nightly at 2am
   schedule: "0 2 * * *"
+  suspend: true # temporarily suspended during berlin outage recovery
   timeZone: "Europe/Berlin"
   concurrencyPolicy: Forbid
   successfulJobsHistoryLimit: 1

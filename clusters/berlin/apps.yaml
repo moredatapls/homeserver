@@ -48,10 +48,10 @@ metadata:
   name: apps-tailscale
   namespace: flux-system
 spec:
-  dependsOn:
-    - name: infra-controllers-ingress-nginx
-    - name: infra-controllers-cert-manager
-    - name: infra-controllers-external-dns
+  # No dependsOn: the Tailscale connector (subnet router / exit node) does not
+  # need ingress-nginx, cert-manager or external-dns. Depending on them meant
+  # Flux would not reconcile the VPN while any of that infra was unhealthy,
+  # which also blocked our only remote way back in. Keep the VPN independent.
   interval: 1m
   retryInterval: 2m
   timeout: 5m

@@ -19,7 +19,9 @@ spec:
   sourceRef:
     kind: HelmRepository
     name: tailscale
-  version: "*"
+  # Pinned (was "*", which auto-tracked the newest chart every 5m and could
+  # flap the release on a bad upgrade or a failed fetch). Bump deliberately.
+  version: "1.106.6"
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease

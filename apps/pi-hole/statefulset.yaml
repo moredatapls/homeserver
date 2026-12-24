@@ -17,11 +17,7 @@ spec:
       hostNetwork: true
       containers:
         - name: server
-          # Reverted from 2026.12.0 (PR #12): that version crash-looped, and
-          # its init fork-stormed on every restart, exhausting node memory
-          # (OOM cascade on 2026-12-24). 2026.07.2 was the last known-good.
-          # Do not bump again until a new version is verified. See the
-          # incident write-up in the notes repo.
+          # newer versions caused incidents with pihole hogging tons of memory etc., keep pinned for now
           image: pihole/pihole:2026.07.2
           env:
             - name: TZ

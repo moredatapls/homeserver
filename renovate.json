@@ -21,6 +21,18 @@
       "datasourceTemplate": "docker",
       "depNameTemplate": "external-dns",
       "versioningTemplate": "loose"
+    },
+    {
+      "customType": "regex",
+      "description": "Tailscale operator Flux HelmChart version (the kubernetes manager only sees image: lines)",
+      "managerFilePatterns": [
+        "/^apps\\/tailscale\\/tailscale\\.yaml$/"
+      ],
+      "matchStrings": [
+        "chart:\\s*(?<depName>tailscale-operator)[\\s\\S]*?version:\\s*\"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "helm",
+      "registryUrlTemplate": "https://pkgs.tailscale.com/helmcharts"
     }
   ],
   "packageRules": [
@@ -50,6 +62,16 @@
       "description": "Separate major updates into individual PRs",
       "matchUpdateTypes": ["major"],
       "commitMessagePrefix": "chore(deps):"
+    },
+    {
+      "description": "Pi-hole serves DNS for the node and cluster: always its own PR, never grouped with other updates (2026-12 outage). Must stay after the minor/patch group rule.",
+      "matchPackageNames": ["pihole/pihole"],
+      "groupName": "pi-hole"
+    },
+    {
+      "description": "Tailscale operator carries remote access (berlin-0): always its own PR, never grouped with other updates. Must stay after the minor/patch group rule.",
+      "matchPackageNames": ["tailscale-operator"],
+      "groupName": "tailscale-operator"
     }
   ],
   "schedule": ["before 6am on monday"],

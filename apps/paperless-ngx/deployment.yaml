@@ -4,7 +4,7 @@ metadata:
   name: ui
   namespace: paperless-ngx
 spec:
-  replicas: 0 # temporarily scaled down during berlin outage recovery
+  replicas: 1
   strategy:
     type: Recreate
   selector:

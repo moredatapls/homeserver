@@ -30,7 +30,7 @@ The repo contains the following directories:
 - `clusters/berlin/`: contains the core Flux setup of my server at home
 - `infrastructure/`: contains the backing services like ingress, DNS management, and monitoring
 - `docs/`: detailed documentation for the services above
-- `.github/skills/`: agent skills that encode the conventions of this repo
+- `.agents/skills/`: agent skills that encode the conventions of this repo (`.claude/skills` is a symlink to it, for Claude Code)
 
 ## Bootstrapping
 
